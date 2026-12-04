@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "zeta-to-risu"
+version = "0.1.0"
+description = "Convert publicly visible information from a single public Zeta character URL into RisuAI-compatible Character Card V3 formats (.charx, .png, .json, lorebook_v3)."
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+keywords = ["zeta", "risuai", "character-card-v3", "charx", "lorebook", "converter"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+[project.scripts]
+zeta-to-risu = "zeta_to_risu.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

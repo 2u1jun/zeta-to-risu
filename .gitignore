@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+output/
+*.charx
+*.card.v3.json
+*.lorebook.v3.json
+.DS_Store

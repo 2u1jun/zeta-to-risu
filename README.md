@@ -1,0 +1,109 @@
+# zeta-to-risu
+
+공개된 **제타(zeta-ai.io)** 캐릭터(플롯) URL 하나에 표시되는 **공개 정보**만을 읽어 **RisuAI** 호환 포맷(`.charx`, `.png`, `.json`, 단독 `lorebook_v3`)으로 변환해 주는 오픈소스 도구입니다.
+
+외부 라이브러리 설치 없이 **Python 3.9+ 표준 라이브러리만**으로 CLI와 로컬 웹 UI를 모두 실행할 수 있습니다.
+
+---
+
+> [!WARNING]
+> ### 저작권 준수 및 법적 책임 고지 (Copyright & Legal Responsibility Notice)
+>
+> 1. **저작권 준수 권장:** 캐릭터 상세 설명, 세계관, 대사, 로어북 및 이미지는 원작자의 저작물일 수 있습니다. **본인이 제작한 캐릭터의 개인 백업·플랫폼 이전, 또는 저작권법상 허용되는 범위 내에서 저작권을 준수하여 사용할 것을 강력히 권장합니다.**
+> 2. **무단 재배포 금지:** 타인의 캐릭터 설정·로어북·이미지를 원작자의 허락 없이 외부 커뮤니티에 재배포하거나 상업적·영리적 목적으로 이용하지 마십시오.
+> 3. **사용자 본인의 법적 책임:** 본 도구는 단순 로컬 포맷 변환 유틸리티로 제공되며, **본 도구의 사용 및 변환된 데이터의 보관·활용·배포로 인해 발생하는 모든 민·형사상 법적 책임과 서비스 이용약관 위반 책임은 전적으로 사용자 본인에게 있습니다.** 개발자 및 기여자는 사용자의 위법 행위에 대해 어떠한 책임도 지지 않습니다.
+> 4. **공개 정보 한정 및 우회 불가 원칙:** 본 도구는 로그인 쿠키·인증 토큰·비공개 API 호출·기술적 보호조치(DRM/캡차/접근 통제) 우회를 일절 수행하지 않으며, `robots.txt`의 비허용 경로(`/auth/*`) 접근을 차단합니다. 일반 방문자에게 공개 페이지상 이미 노출된 정보만 단일 URL 단위로 로컬 변환하며, 제작자가 비공개로 설정한 내부 프롬프트나 비공개 캐릭터는 가져오지 않습니다.
+
+---
+
+## 주요 기능
+
+- **공개 정보 자동 파싱:** 단일 공개 URL(`https://zeta-ai.io/{lang}/plots/{UUID}/profile`)에서 공개된 이름, 한 줄 소개, 공개 세계관/소개글(`about` 또는 `longDescription`), 공개 등장인물 설정, 공개 인트로(첫 메시지 / 대체 인사말), 추천 유저 페르소나, 해시태그, 연결된 공개 로어북을 추출합니다.
+- **RisuAI 네이티브 포맷 지원 (Character Card V3 공식 스펙 준수):**
+  - **`.charx` (권장):** `card.json`(CCv3) + 공개 대표 이미지(및 선택적 추가 캐릭터 이미지)를 포함한 RisuAI 기본 아카이브
+  - **`.png`:** PNG `tEXt` 청크(`ccv3` + 하위 호환용 `chara` V2)가 삽입된 캐릭터 카드 이미지
+  - **`.card.v3.json`:** Character Card V3 JSON 파일
+  - **`.lorebook.v3.json`:** RisuAI 로어북 단독 임포트용 `lorebook_v3` JSON 파일
+- **로어북 선택 및 필터링:** 연결된 로어북 중 원하는 로어북만 골라 포함하거나(웹 UI), 공유 허용 로어북만 필터링(`--shared-lorebooks-only`), 혹은 로어북 제외(`--no-lorebook`)가 가능합니다.
+- **제로 의존성(Zero-dependency):** Python 3.9 이상만 있으면 추가 패키지 설치 없이 바로 실행됩니다.
+
+---
+
+## 빠른 시작
+
+### 1. 저장소 클론
+```bash
+git clone https://github.com/2u1jun/zeta-to-risu.git
+cd zeta-to-risu
+```
+
+*(선택)* CLI 명령으로 설치하려면:
+```bash
+pip install .
+```
+
+### 2. CLI로 단일 공개 URL 변환하기
+```bash
+# 기본값: .charx 생성 (./output/ 폴더에 저장)
+python3 zeta2risu.py "https://zeta-ai.io/ko/plots/<UUID>/profile"
+
+# 원하는 포맷 지정 (charx | png | json | lorebook | all)
+python3 zeta2risu.py "https://zeta-ai.io/ko/plots/<UUID>/profile" -f all -o ./my_backup
+
+# 공유 허용된 로어북만 포함하고, 본문 내 'Guest' 표기를 '{{user}}'로 치환
+python3 zeta2risu.py "https://zeta-ai.io/ko/plots/<UUID>/profile" --shared-lorebooks-only --replace-guest
+
+# 등장인물 추가 공개 이미지까지 .charx에 함께 포함
+python3 zeta2risu.py "https://zeta-ai.io/ko/plots/<UUID>/profile" --include-extra-images
+```
+
+### 3. 로컬 웹 UI로 미리보기 및 선택 변환하기
+브라우저에서 URL을 붙여넣고 공개 항목과 연결된 로어북 목록을 직접 확인·선택한 뒤 다운로드할 수 있습니다.
+```bash
+python3 zeta2risu.py --serve --port 8080
+# 브라우저에서 http://127.0.0.1:8080 접속
+```
+
+---
+
+## CLI 옵션 요약
+
+| 옵션 | 설명 |
+| :--- | :--- |
+| `-f, --format {charx,png,json,lorebook,all}` | 출력 포맷 선택 (기본값: `charx`) |
+| `-o, --output-dir PATH` | 결과 저장 폴더 (기본값: `./output`) |
+| `--no-lorebook` | 연결된 로어북 제외 |
+| `--shared-lorebooks-only` | 제타에서 공유 허용(`isSharingEnabled=true`)된 로어북만 포함 |
+| `--no-chat-profiles` | 추천 유저 페르소나(`chatProfiles`) 설명 제외 |
+| `--replace-guest` | 본문 및 로어북의 `Guest` 표기를 `{{user}}`로 치환 |
+| `--no-image` | 대표 이미지 다운로드 생략 |
+| `--include-extra-images` | `.charx` 생성 시 등장인물 추가 공개 이미지 포함 |
+| `--html-file PATH` | 네트워크 요청 없이 로컬에 저장된 공개 HTML 파일 직접 변환 |
+| `--serve [--port PORT]` | 로컬 웹 UI 서버 실행 (`127.0.0.1`) |
+
+---
+
+## RisuAI에 불러오기
+
+1. **캐릭터 카드 (`.charx`, `.png`, `.card.v3.json`):** RisuAI 좌측 캐릭터 목록 하단의 **`+` (Import Character)** 버튼을 눌러 생성된 파일을 선택합니다. 연결된 로어북이 `character_book`에 함께 임포트됩니다.
+2. **단독 로어북 (`.lorebook.v3.json`):** 캐릭터 설정 → **로어북(Lorebook)** 탭에서 **불러오기(Import)**로 선택합니다.
+
+---
+
+## 테스트 실행
+
+테스트 스위트는 외부 저작물을 포함하지 않는 100% 자체 합성(synthetic) 픽스처로 구성되어 있습니다.
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+---
+
+## 면책 및 삭제 요청 (Takedown / Disclaimer)
+
+이 프로젝트는 제타(Scatter Lab) 또는 RisuAI와 어떠한 제휴나 공식 연관도 없는 독립 오픈소스 프로젝트입니다. 권리자 또는 플랫폼 측의 정당한 요청이 있을 경우 저장소 관리자는 검토 후 신속히 조치합니다.
+
+## License
+
+[MIT License](LICENSE)
