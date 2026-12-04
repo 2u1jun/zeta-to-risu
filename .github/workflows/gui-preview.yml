@@ -1,0 +1,192 @@
+name: Capture Windows GUI Preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      sample_url:
+        description: "Optional public Zeta URL to load in preview"
+        required: false
+        default: "https://zeta-ai.io/ko/plots/141757a9-1c76-4cbc-9700-34d8e01b2e70/profile"
+
+jobs:
+  capture-windows-gui:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Pillow
+        run: python -m pip install pillow
+
+      - name: Launch GUI on Windows and capture screenshots
+        shell: pwsh
+        env:
+          SAMPLE_URL: ${{ github.event.inputs.sample_url }}
+        run: |
+          @'
+          import ctypes
+          import os
+          import sys
+          import tkinter as tk
+          from pathlib import Path
+          from tkinter import ttk
+          from PIL import Image, ImageGrab
+
+          sys.path.insert(0, str(Path("src").resolve()))
+          import zeta_to_risu.gui as gui_mod
+
+          out_dir = Path("gui_screenshots")
+          out_dir.mkdir(exist_ok=True)
+          sample_url = os.environ.get(
+              "SAMPLE_URL",
+              "https://zeta-ai.io/ko/plots/141757a9-1c76-4cbc-9700-34d8e01b2e70/profile",
+          )
+
+          class RECT(ctypes.Structure):
+              _fields_ = [("left", ctypes.c_long), ("top", ctypes.c_long), ("right", ctypes.c_long), ("bottom", ctypes.c_long)]
+
+          class BITMAPINFOHEADER(ctypes.Structure):
+              _fields_ = [
+                  ("biSize", ctypes.c_uint32),
+                  ("biWidth", ctypes.c_int32),
+                  ("biHeight", ctypes.c_int32),
+                  ("biPlanes", ctypes.c_uint16),
+                  ("biBitCount", ctypes.c_uint16),
+                  ("biCompression", ctypes.c_uint32),
+                  ("biSizeImage", ctypes.c_uint32),
+                  ("biXPelsPerMeter", ctypes.c_int32),
+                  ("biYPelsPerMeter", ctypes.c_int32),
+                  ("biClrUsed", ctypes.c_uint32),
+                  ("biClrImportant", ctypes.c_uint32),
+              ]
+
+          user32 = ctypes.windll.user32
+          gdi32 = ctypes.windll.gdi32
+
+          def capture_hwnd_printwindow(hwnd: int) -> Image.Image | None:
+              rect = RECT()
+              if not user32.GetWindowRect(hwnd, ctypes.byref(rect)):
+                  return None
+              w = rect.right - rect.left
+              h = rect.bottom - rect.top
+              if w <= 0 or h <= 0:
+                  return None
+
+              hwnd_dc = user32.GetWindowDC(hwnd)
+              mfc_dc = gdi32.CreateCompatibleDC(hwnd_dc)
+              bmp = gdi32.CreateCompatibleBitmap(hwnd_dc, w, h)
+              old_bmp = gdi32.SelectObject(mfc_dc, bmp)
+              # PW_RENDERFULLCONTENT = 2
+              ok = user32.PrintWindow(hwnd, mfc_dc, 2)
+              if not ok:
+                  ok = user32.PrintWindow(hwnd, mfc_dc, 0)
+
+              bmi = BITMAPINFOHEADER()
+              bmi.biSize = ctypes.sizeof(BITMAPINFOHEADER)
+              bmi.biWidth = w
+              bmi.biHeight = -h  # top-down DIB
+              bmi.biPlanes = 1
+              bmi.biBitCount = 32
+              bmi.biCompression = 0  # BI_RGB
+
+              buf = ctypes.create_string_buffer(w * h * 4)
+              gdi32.GetDIBits(mfc_dc, bmp, 0, h, buf, ctypes.byref(bmi), 0)
+
+              gdi32.SelectObject(mfc_dc, old_bmp)
+              gdi32.DeleteObject(bmp)
+              gdi32.DeleteDC(mfc_dc)
+              user32.ReleaseDC(hwnd, hwnd_dc)
+
+              if not ok:
+                  return None
+              return Image.frombuffer("RGBA", (w, h), buf, "raw", "BGRA", 0, 1).convert("RGB")
+
+          def is_mostly_blank(im: Image.Image) -> bool:
+              extrema = im.getextrema()
+              return all(lo == hi for lo, hi in extrema)
+
+          def save_window(root: tk.Tk, filename: str) -> None:
+              root.lift()
+              root.attributes("-topmost", True)
+              root.update_idletasks()
+              root.update()
+              # Get outer Win32 frame HWND (GetParent of Tk client window)
+              client_hwnd = root.winfo_id()
+              frame_hwnd = user32.GetParent(client_hwnd) or client_hwnd
+
+              img = capture_hwnd_printwindow(frame_hwnd)
+              if img is None or is_mostly_blank(img):
+                  rect = RECT()
+                  user32.GetWindowRect(frame_hwnd, ctypes.byref(rect))
+                  img = ImageGrab.grab(bbox=(rect.left, rect.top, rect.right, rect.bottom))
+
+              out = out_dir / filename
+              img.save(out, format="PNG")
+              print(f"Saved {out} ({img.size}, {out.stat().st_size} bytes)")
+
+          orig_mainloop = tk.Tk.mainloop
+
+          def driven_mainloop(self: tk.Tk) -> None:
+              self.geometry("940x800+40+30")
+              self.update_idletasks()
+              self.update()
+
+              def walk(w):
+                  yield w
+                  for c in w.winfo_children():
+                      yield from walk(c)
+
+              entry = next(w for w in walk(self) if isinstance(w, tk.Entry))
+              fetch_btn = next(
+                  w for w in walk(self)
+                  if isinstance(w, ttk.Button) and w.cget("text") == "공개 정보 불러오기"
+              )
+              notebook = next(w for w in walk(self) if isinstance(w, ttk.Notebook))
+              ack_cb = next(
+                  w for w in walk(self)
+                  if isinstance(w, tk.Checkbutton) and "저작권을 준수" in w.cget("text")
+              )
+
+              def step1():
+                  save_window(self, "gui_01_initial.png")
+                  entry.delete(0, "end")
+                  entry.insert(0, sample_url)
+                  fetch_btn.invoke()
+                  self.after(600, wait_loaded)
+
+              def wait_loaded(tries: int = 0):
+                  tab_text = notebook.tab(0, "text")
+                  if "(0)" not in tab_text or tries > 50:
+                      ack_cb.invoke()
+                      self.after(500, step2)
+                  else:
+                      self.after(400, lambda: wait_loaded(tries + 1))
+
+              def step2():
+                  save_window(self, "gui_02_loaded_lorebooks.png")
+                  notebook.select(1)
+                  self.after(500, step3)
+
+              def step3():
+                  save_window(self, "gui_03_preview_tab.png")
+                  self.destroy()
+
+              self.after(600, step1)
+              orig_mainloop(self)
+
+          tk.Tk.mainloop = driven_mainloop
+          gui_mod.launch_gui()
+          '@ | Out-File -Encoding utf8 capture_gui.py
+          python capture_gui.py
+
+      - name: Upload GUI preview screenshots (short retention)
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-gui-preview
+          path: gui_screenshots/*.png
+          retention-days: 1
