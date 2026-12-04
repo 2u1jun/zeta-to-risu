@@ -1,6 +1,6 @@
 # zeta-to-risu
 
-공개된 **제타(zeta-ai.io)** 캐릭터(플롯) URL 하나에 표시되는 **공개 정보**만을 읽어 **RisuAI** 호환 포맷(`.charx`, `.png`, `.json`, 단독 `lorebook_v3`)으로 변환해 주는 오픈소스 도구입니다.
+공개된 **제타(zeta-ai.io)** 캐릭터(플롯) URL 하나에 표시되는 **공개 정보**만을 읽어 **RisuAI 및 RisuNest** 호환 포맷(`.charx`, `.png`, `.json`, Risu 네이티브 로어북)으로 변환해 주는 오픈소스 도구입니다.
 
 외부 라이브러리 설치 없이 **Python 3.9+ 표준 라이브러리만**으로 CLI와 로컬 웹 UI를 모두 실행할 수 있습니다.
 
@@ -19,11 +19,12 @@
 ## 주요 기능
 
 - **공개 정보 자동 파싱:** 단일 공개 URL(`https://zeta-ai.io/{lang}/plots/{UUID}/profile`)에서 공개된 이름, 한 줄 소개, 공개 세계관/소개글(`about` 또는 `longDescription`), 공개 등장인물 설정, 공개 인트로(첫 메시지 / 대체 인사말), 추천 유저 페르소나, 해시태그, 연결된 공개 로어북을 추출합니다.
-- **RisuAI 네이티브 포맷 지원 (Character Card V3 공식 스펙 준수):**
-  - **`.charx` (권장):** `card.json`(CCv3) + 공개 대표 이미지(및 선택적 추가 캐릭터 이미지)를 포함한 RisuAI 기본 아카이브
+- **RisuAI & RisuNest 네이티브 포맷 완벽 호환:**
+  - **`.charx` (권장):** `card.json`(CCv3) + `embeded://` 공개 대표 이미지 + 추가 캐릭터 이미지(`x-risu-asset`으로 등록되어 **RisuNest 에셋 갤러리**에 바로 표시, Rust `charx.rs` 경로 검증 규칙 준수)
   - **`.png`:** PNG `tEXt` 청크(`ccv3` + 하위 호환용 `chara` V2)가 삽입된 캐릭터 카드 이미지
-  - **`.card.v3.json`:** Character Card V3 JSON 파일
-  - **`.lorebook.v3.json`:** RisuAI 로어북 단독 임포트용 `lorebook_v3` JSON 파일
+  - **`.card.v3.json`:** Character Card V3 JSON 파일 (RisuNest 통합 드래그앤드롭 인식)
+  - **`.lorebook.json`:** RisuAI & RisuNest 네이티브 로어북 포맷(`{"type": "risu", "ver": 1, "data": [...]}`) — RisuNest 드래그앤드롭 및 로어북 불러오기 직접 지원
+- **네이티브 로어북 폴더 정리:** 여러 개의 제타 로어북이 연결된 경우 RisuAI/RisuNest 네이티브 폴더(`mode: "folder"`, `\uf000folder:`)로 깔끔하게 그룹화해 임포트합니다.
 - **로어북 선택 및 필터링:** 연결된 로어북 중 원하는 로어북만 골라 포함하거나(웹 UI), 공유 허용 로어북만 필터링(`--shared-lorebooks-only`), 혹은 로어북 제외(`--no-lorebook`)가 가능합니다.
 - **제로 의존성(Zero-dependency):** Python 3.9 이상만 있으면 추가 패키지 설치 없이 바로 실행됩니다.
 
@@ -69,10 +70,11 @@ zeta-to-risu-gui
 
 | 옵션 | 설명 |
 | :--- | :--- |
-| `-f, --format {charx,png,json,lorebook,all}` | 출력 포맷 선택 (기본값: `charx`) |
+| `-f, --format {charx,png,json,lorebook,lorebook-v3,all}` | 출력 포맷 선택 (기본값: `charx`, `lorebook`=RisuAI/RisuNest 네이티브) |
 | `-o, --output-dir PATH` | 결과 저장 폴더 (기본값: `./output`) |
 | `--no-lorebook` | 연결된 로어북 제외 |
 | `--shared-lorebooks-only` | 제타에서 공유 허용(`isSharingEnabled=true`)된 로어북만 포함 |
+| `--flat-lorebook` | 여러 로어북을 폴더로 묶지 않고 단일 목록으로 펼침 |
 | `--no-chat-profiles` | 추천 유저 페르소나(`chatProfiles`) 설명 제외 |
 | `--replace-guest` | 본문 및 로어북의 `Guest` 표기를 `{{user}}`로 치환 |
 | `--no-image` | 대표 이미지 다운로드 생략 |
@@ -83,10 +85,12 @@ zeta-to-risu-gui
 
 ---
 
-## RisuAI에 불러오기
+## RisuAI / RisuNest에 불러오기
 
-1. **캐릭터 카드 (`.charx`, `.png`, `.card.v3.json`):** RisuAI 좌측 캐릭터 목록 하단의 **`+` (Import Character)** 버튼을 눌러 생성된 파일을 선택합니다. 연결된 로어북이 `character_book`에 함께 임포트됩니다.
-2. **단독 로어북 (`.lorebook.v3.json`):** 캐릭터 설정 → **로어북(Lorebook)** 탭에서 **불러오기(Import)**로 선택합니다.
+* **RisuNest (가장 쉬움):** 생성된 `.charx`, `.png`, `.card.v3.json`, `.lorebook.json` 파일을 앱 화면에 **드래그앤드롭(또는 파일 열기)** 하면 통합 임포트 분류기가 캐릭터 카드와 로어북을 자동으로 인식합니다.
+* **RisuAI:**
+  1. **캐릭터 카드 (`.charx`, `.png`, `.card.v3.json`):** 좌측 캐릭터 목록 하단의 **`+` (Import Character)** 버튼을 눌러 생성된 파일을 선택합니다. 연결된 로어북은 폴더별로 정리되어 `character_book`에 함께 임포트됩니다.
+  2. **단독 로어북 (`.lorebook.json`):** 캐릭터 설정 → **로어북(Lorebook)** 탭에서 **불러오기(Import)**로 선택합니다.
 
 ---
 

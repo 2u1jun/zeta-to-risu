@@ -17,8 +17,8 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="zeta-to-risu",
         description=(
-            "공개된 제타(zeta-ai.io) 캐릭터 URL의 공개 정보만 RisuAI 포맷"
-            "(.charx, .png, .json, lorebook_v3)으로 변환합니다."
+            "공개된 제타(zeta-ai.io) 캐릭터 URL의 공개 정보만 RisuAI · RisuNest 호환 포맷"
+            "(.charx, .png, .json, 네이티브 로어북)으로 변환합니다."
         ),
         epilog=LEGAL_NOTICE_KO,
         formatter_class=argparse.RawDescriptionHelpFormatter,
@@ -31,9 +31,9 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "-f",
         "--format",
-        choices=["charx", "png", "json", "lorebook", "all"],
+        choices=["charx", "png", "json", "lorebook", "lorebook-v3", "all"],
         default="charx",
-        help="출력 포맷 (기본값: charx — RisuAI 권장)",
+        help="출력 포맷 (기본값: charx — RisuAI/RisuNest 권장, lorebook=Risu 네이티브)",
     )
     parser.add_argument(
         "-o",
@@ -50,6 +50,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--shared-lorebooks-only",
         action="store_true",
         help="제타에서 공유 허용(isSharingEnabled=true)된 로어북만 포함",
+    )
+    parser.add_argument(
+        "--flat-lorebook",
+        action="store_true",
+        help="여러 로어북을 RisuAI/RisuNest 폴더로 묶지 않고 단일 목록으로 펼침",
     )
     parser.add_argument(
         "--no-chat-profiles",
@@ -137,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
             shared_lorebooks_only=args.shared_lorebooks_only,
             include_chat_profiles=not args.no_chat_profiles,
             replace_guest_placeholder=args.replace_guest,
+            group_lorebooks_in_folders=not args.flat_lorebook,
         ),
         include_image=not args.no_image,
         include_extra_images=args.include_extra_images,

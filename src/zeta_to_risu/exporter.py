@@ -20,6 +20,7 @@ from .converter import (
     ConvertOptions,
     build_character_card_v2_backfill,
     build_character_card_v3,
+    build_risu_native_lorebook,
     build_standalone_lorebook_v3,
 )
 from .parser import DEFAULT_USER_AGENT, ZetaPlot
@@ -185,13 +186,24 @@ def export_json_bytes(plot: ZetaPlot, options: ExportOptions) -> bytes:
 
 
 def export_lorebook_bytes(plot: ZetaPlot, options: ExportOptions) -> bytes:
-    """Export standalone Lorebook V3 (`lorebook_v3`) JSON bytes."""
+    """Export native RisuAI & RisuNest standalone lorebook JSON (`type: "risu"`)."""
+    lb = build_risu_native_lorebook(plot, options.convert)
+    return (json.dumps(lb, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+
+
+def export_lorebook_v3_bytes(plot: ZetaPlot, options: ExportOptions) -> bytes:
+    """Export CCv3 spec `lorebook_v3` JSON bytes (for third-party CCv3 tools)."""
     lb = build_standalone_lorebook_v3(plot, options.convert)
     return (json.dumps(lb, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
 
 
 def export_charx_bytes(plot: ZetaPlot, options: ExportOptions) -> bytes:
-    """Export RisuAI-native `.charx` (ZIP with `card.json` + embedded public image assets)."""
+    """Export RisuAI & RisuNest native `.charx` (ZIP with `card.json` + embedded public image assets).
+
+    Uses ASCII collision-safe archive paths matching RisuNest `charx.rs` validation
+    and registers extra character portraits as `x-risu-asset` so they appear in
+    RisuAI / RisuNest's Asset Gallery (`additionalAssets`).
+    """
     assets: list[dict[str, str]] = []
     files_to_zip: list[tuple[str, bytes]] = []
 
@@ -204,7 +216,7 @@ def export_charx_bytes(plot: ZetaPlot, options: ExportOptions) -> bytes:
             assets.append(
                 {
                     "type": "icon",
-                    # CCv3 SPEC_V3.md literally specifies `embeded://` (single 'd')
+                    # CCv3 SPEC_V3.md & RisuNest charx.rs literally specify `embeded://` (single 'd')
                     "uri": f"embeded://{rel_path}",
                     "name": "main",
                     "ext": ext,
@@ -213,21 +225,23 @@ def export_charx_bytes(plot: ZetaPlot, options: ExportOptions) -> bytes:
 
     if options.include_image and options.include_extra_images:
         seen_urls = {plot.cover_image_url}
-        for idx, ch in enumerate(plot.characters, start=1):
+        asset_idx = 0
+        for ch in plot.characters:
             if not ch.image_url or ch.image_url in seen_urls:
                 continue
             seen_urls.add(ch.image_url)
             downloaded = download_public_image(ch.image_url, timeout=options.image_timeout)
             if downloaded is not None:
                 img_bytes, ext = downloaded
-                safe_name = sanitize_filename(ch.name, fallback=f"character_{idx}")
-                rel_path = f"assets/other/images/{idx}_{safe_name}.{ext}"
+                asset_idx += 1
+                # Pure ASCII indexed path prevents SanitizedPathCollision in RisuNest charx.rs
+                rel_path = f"assets/other/asset_{asset_idx}.{ext}"
                 files_to_zip.append((rel_path, img_bytes))
                 assets.append(
                     {
-                        "type": "other",
+                        "type": "x-risu-asset",
                         "uri": f"embeded://{rel_path}",
-                        "name": ch.name,
+                        "name": ch.name or f"character_{asset_idx}",
                         "ext": ext,
                     }
                 )
@@ -320,8 +334,12 @@ def write_exports(
             path.write_bytes(export_json_bytes(plot, options))
             written.append(path)
         elif target == "lorebook":
-            path = out_dir / f"{stem}.lorebook.v3.json"
+            path = out_dir / f"{stem}.lorebook.json"
             path.write_bytes(export_lorebook_bytes(plot, options))
+            written.append(path)
+        elif target == "lorebook-v3":
+            path = out_dir / f"{stem}.lorebook.v3.json"
+            path.write_bytes(export_lorebook_v3_bytes(plot, options))
             written.append(path)
         else:
             raise ValueError(f"지원하지 않는 출력 포맷입니다: {target}")

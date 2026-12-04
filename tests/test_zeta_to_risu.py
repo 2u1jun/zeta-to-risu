@@ -16,8 +16,10 @@ if str(SRC_DIR) not in sys.path:
     sys.path.insert(0, str(SRC_DIR))
 
 from zeta_to_risu.converter import (  # noqa: E402
+    RISU_FOLDER_PREFIX,
     ConvertOptions,
     build_character_card_v3,
+    build_risu_native_lorebook,
     build_standalone_lorebook_v3,
 )
 from zeta_to_risu.exporter import (  # noqa: E402
@@ -25,6 +27,7 @@ from zeta_to_risu.exporter import (  # noqa: E402
     export_charx_bytes,
     export_json_bytes,
     export_lorebook_bytes,
+    export_lorebook_v3_bytes,
     export_png_bytes,
     make_placeholder_png,
     read_png_text_chunks,
@@ -364,16 +367,148 @@ class TestExporters(unittest.TestCase):
         self.assertEqual(decoded_v2["spec"], "chara_card_v2")
         self.assertEqual(decoded_v3["data"]["name"], "테스트/캐릭터:이름*")
 
-        # .json & standalone lorebook checks
-        raw_json = json.loads(export_json_bytes(plot, opts).decode("utf-8"))
+        # .json & standalone lorebook checks (RisuAI/RisuNest native + legacy lorebook_v3)
+        raw_json_bytes = export_json_bytes(plot, opts)
+        self.assertFalse(raw_json_bytes.startswith(b"\xef\xbb\xbf"))  # no UTF-8 BOM
+        raw_json = json.loads(raw_json_bytes.decode("utf-8"))
         self.assertEqual(raw_json["spec"], "chara_card_v3")
-        raw_lb = json.loads(export_lorebook_bytes(plot, opts).decode("utf-8"))
-        self.assertEqual(raw_lb["spec"], "lorebook_v3")
-        self.assertEqual(len(raw_lb["data"]["entries"]), 1)
+
+        raw_lb_bytes = export_lorebook_bytes(plot, opts)
+        self.assertFalse(raw_lb_bytes.startswith(b"\xef\xbb\xbf"))
+        raw_lb = json.loads(raw_lb_bytes.decode("utf-8"))
+        self.assertEqual(raw_lb["type"], "risu")
+        self.assertEqual(raw_lb["ver"], 1)
+        self.assertIsInstance(raw_lb["data"], list)
+        self.assertEqual(len(raw_lb["data"]), 1)
+        self.assertEqual(raw_lb["data"][0]["key"], "도시")
+        self.assertEqual(raw_lb["data"][0]["mode"], "normal")
+
+        raw_lb_v3 = json.loads(export_lorebook_v3_bytes(plot, opts).decode("utf-8"))
+        self.assertEqual(raw_lb_v3["spec"], "lorebook_v3")
+        self.assertEqual(len(raw_lb_v3["data"]["entries"]), 1)
 
         # placeholder png sanity
         placeholder = make_placeholder_png(32, 32)
         self.assertTrue(placeholder.startswith(b"\x89PNG\r\n\x1a\n"))
+
+    def test_risunest_lorebook_folders_and_charx_x_risu_assets(self) -> None:
+        from unittest.mock import patch
+
+        plot_obj = {
+            "id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            "name": "폴더 테스트",
+            "shortDescription": "멀티 로어북",
+            "longDescription": "상세 설명",
+            "isLongDescriptionPublic": True,
+            "isAboutPublic": False,
+            "isPrivate": False,
+            "imageUrl": "https://image.zeta-ai.io/profile-image/example/main.png",
+            "characters": [
+                {
+                    "id": "c1",
+                    "name": "캐릭터A",
+                    "description": "설명A",
+                    "imageUrl": "https://image.zeta-ai.io/profile-image/example/c1.png",
+                },
+                {
+                    "id": "c2",
+                    "name": "캐릭터a",  # case-collision test
+                    "description": "설명B",
+                    "imageUrl": "https://image.zeta-ai.io/profile-image/example/c2.png",
+                },
+            ],
+            "lorebooks": [
+                {
+                    "id": "lb-1",
+                    "title": "세계관 북",
+                    "isSharingEnabled": True,
+                    "blacklisted": False,
+                    "items": [
+                        {
+                            "id": "i1",
+                            "name": "수도",
+                            "keywords": ["수도", "왕성"],
+                            "content": "왕국의 수도.",
+                            "sequence": 0,
+                            "blacklisted": False,
+                        }
+                    ],
+                },
+                {
+                    "id": "lb-2",
+                    "title": "규칙 북",
+                    "isSharingEnabled": True,
+                    "blacklisted": False,
+                    "items": [
+                        {
+                            "id": "i2",
+                            "name": "문체",
+                            "keywords": [],
+                            "content": "서사적 문체 유지.",
+                            "sequence": 0,
+                            "blacklisted": False,
+                        }
+                    ],
+                },
+            ],
+        }
+        plot = parse_zeta_html(_make_rsc_html(plot_obj))
+
+        # 1. Native RisuAI / RisuNest folder grouping in character_book
+        card = build_character_card_v3(plot, ConvertOptions(group_lorebooks_in_folders=True))
+        entries = card["data"]["character_book"]["entries"]
+        self.assertEqual(len(entries), 4)  # 2 folder rows + 2 item rows
+        self.assertEqual(entries[0]["mode"], "folder")
+        self.assertEqual(entries[0]["keys"], [f"{RISU_FOLDER_PREFIX}lb-1"])
+        self.assertEqual(entries[1]["folder"], f"{RISU_FOLDER_PREFIX}lb-1")
+        self.assertEqual(entries[2]["mode"], "folder")
+        self.assertEqual(entries[3]["folder"], f"{RISU_FOLDER_PREFIX}lb-2")
+        self.assertTrue(entries[3]["constant"])
+
+        # 2. Native Risu standalone lorebook format with folders
+        native_lb = build_risu_native_lorebook(plot, ConvertOptions(group_lorebooks_in_folders=True))
+        self.assertEqual(native_lb["type"], "risu")
+        self.assertEqual(native_lb["ver"], 1)
+        self.assertEqual(len(native_lb["data"]), 4)
+        self.assertEqual(native_lb["data"][0]["mode"], "folder")
+        self.assertEqual(native_lb["data"][0]["key"], f"{RISU_FOLDER_PREFIX}lb-1")
+        self.assertEqual(native_lb["data"][1]["folder"], f"{RISU_FOLDER_PREFIX}lb-1")
+        self.assertEqual(native_lb["data"][1]["key"], "수도, 왕성")
+        self.assertTrue(native_lb["data"][3]["alwaysActive"])
+
+        # 3. Flat mode disables folders
+        flat_lb = build_risu_native_lorebook(plot, ConvertOptions(group_lorebooks_in_folders=False))
+        self.assertEqual(len(flat_lb["data"]), 2)
+        self.assertTrue(all(row["mode"] == "normal" for row in flat_lb["data"]))
+
+        # 4. .charx extra assets use x-risu-asset and collision-safe ASCII paths
+        fake_png = make_placeholder_png(16, 16)
+        with patch("zeta_to_risu.exporter.download_public_image", return_value=(fake_png, "png")):
+            charx = export_charx_bytes(
+                plot,
+                ExportOptions(
+                    convert=ConvertOptions(),
+                    include_image=True,
+                    include_extra_images=True,
+                ),
+            )
+        with zipfile.ZipFile(io.BytesIO(charx), "r") as zf:
+            names = zf.namelist()
+            self.assertIn("assets/icon/images/main.png", names)
+            self.assertIn("assets/other/asset_1.png", names)
+            self.assertIn("assets/other/asset_2.png", names)
+            # Ensure no case-insensitive sanitized path collision (RisuNest charx.rs rule)
+            lowered = [n.lower() for n in names]
+            self.assertEqual(len(lowered), len(set(lowered)))
+
+            cjson = json.loads(zf.read("card.json").decode("utf-8"))
+            assets = cjson["data"]["assets"]
+            self.assertEqual(assets[0]["type"], "icon")
+            self.assertEqual(assets[0]["name"], "main")
+            self.assertEqual(assets[1]["type"], "x-risu-asset")
+            self.assertEqual(assets[1]["uri"], "embeded://assets/other/asset_1.png")
+            self.assertEqual(assets[2]["type"], "x-risu-asset")
+            self.assertEqual(assets[2]["uri"], "embeded://assets/other/asset_2.png")
 
 
 class TestGuiHelpers(unittest.TestCase):

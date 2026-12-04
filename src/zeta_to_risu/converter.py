@@ -1,4 +1,4 @@
-"""Convert parsed public Zeta plot data into Character Card V3 / V2 & Lorebook V3."""
+"""Convert parsed public Zeta plot data into RisuAI & RisuNest compatible cards and lorebooks."""
 
 from __future__ import annotations
 
@@ -11,6 +11,8 @@ from typing import Any
 from .parser import ZetaIntro, ZetaIntroMessage, ZetaLorebook, ZetaPlot
 
 GUEST_PLACEHOLDER_RE = re.compile(r"(?<![A-Za-z0-9_])Guest(?![A-Za-z0-9_])")
+# RisuAI & RisuNest native lorebook folder key prefix (verified in lorebook.svelte.ts)
+RISU_FOLDER_PREFIX = "\uf000folder:"
 
 
 @dataclass
@@ -21,6 +23,7 @@ class ConvertOptions:
     include_blacklisted_items: bool = False
     include_chat_profiles: bool = True
     replace_guest_placeholder: bool = False
+    group_lorebooks_in_folders: bool = True
 
 
 def _apply_placeholder(text: str, replace_guest: bool) -> str:
@@ -52,12 +55,11 @@ def _format_intro(
     speaker_lookup: dict[str, str],
     replace_guest: bool,
 ) -> str:
-    """Format a Zeta intro conversation into a clean RisuAI greeting string."""
+    """Format a Zeta intro conversation into a clean RisuAI/RisuNest greeting string."""
     msgs = intro.messages
     if not msgs:
         return ""
 
-    # Determine if there are multiple distinct speakers or USER turns
     has_user_turn = any(m.sender_type == "USER" for m in msgs)
     bot_speakers = {
         m.speaker_name or speaker_lookup.get(m.sender_id or "", "")
@@ -126,32 +128,42 @@ def _select_lorebooks(plot: ZetaPlot, options: ConvertOptions) -> list[ZetaLoreb
     return selected
 
 
+def _filtered_items(lb: ZetaLorebook, options: ConvertOptions):
+    return [it for it in lb.items if not it.blacklisted or options.include_blacklisted_items]
+
+
 def build_character_book(
     plot: ZetaPlot,
     options: ConvertOptions | None = None,
 ) -> dict[str, Any] | None:
-    """Build a CCv3-compliant `character_book` dictionary from selected Zeta lorebooks."""
+    """Build a CCv3-compliant `character_book` compatible with both RisuAI and RisuNest.
+
+    When multiple lorebooks are selected and `group_lorebooks_in_folders=True`,
+    emits native RisuAI/RisuNest folder rows (`mode: "folder"`, `keys: ["\\uf000folder:<id>"]`)
+    so entries stay cleanly organized by source lorebook.
+    """
     opts = options or ConvertOptions()
-    lorebooks = _select_lorebooks(plot, opts)
+    lorebooks = [lb for lb in _select_lorebooks(plot, opts) if _filtered_items(lb, opts)]
+    use_folders = opts.group_lorebooks_in_folders and len(lorebooks) > 1
     entries: list[dict[str, Any]] = []
     order = 0
 
-    for lb in lorebooks:
-        for item in lb.items:
-            if item.blacklisted and not opts.include_blacklisted_items:
-                continue
-            keys = [_apply_placeholder(k, opts.replace_guest_placeholder) for k in item.keywords]
-            content = _apply_placeholder(item.content, opts.replace_guest_placeholder)
-            entry_name = f"[{lb.title}] {item.name}" if len(lorebooks) > 1 else item.name
+    for lb_idx, lb in enumerate(lorebooks):
+        items = _filtered_items(lb, opts)
+        folder_key: str | None = None
+
+        if use_folders:
+            folder_id = lb.id or f"zeta-lb-{lb_idx + 1}"
+            folder_key = f"{RISU_FOLDER_PREFIX}{folder_id}"
             entries.append(
                 {
                     "id": order,
-                    "keys": keys,
+                    "keys": [folder_key],
                     "secondary_keys": [],
-                    "comment": entry_name,
-                    "name": entry_name,
-                    "content": content,
-                    "constant": len(keys) == 0,
+                    "comment": lb.title,
+                    "name": lb.title,
+                    "content": "",
+                    "constant": False,
                     "selective": False,
                     "insertion_order": order,
                     "enabled": True,
@@ -159,13 +171,45 @@ def build_character_book(
                     "use_regex": False,
                     "case_sensitive": False,
                     "priority": 10,
+                    "mode": "folder",
                     "extensions": {
+                        "risu_case_sensitive": False,
                         "zeta_lorebook_id": lb.id,
-                        "zeta_lorebook_title": lb.title,
-                        "zeta_item_id": item.id,
                     },
                 }
             )
+            order += 1
+
+        for item in items:
+            keys = [_apply_placeholder(k, opts.replace_guest_placeholder) for k in item.keywords]
+            content = _apply_placeholder(item.content, opts.replace_guest_placeholder)
+            entry_name = item.name if (use_folders or len(lorebooks) == 1) else f"[{lb.title}] {item.name}"
+            entry: dict[str, Any] = {
+                "id": order,
+                "keys": keys,
+                "secondary_keys": [],
+                "comment": entry_name,
+                "name": entry_name,
+                "content": content,
+                "constant": len(keys) == 0,
+                "selective": False,
+                "insertion_order": order,
+                "enabled": True,
+                "position": "before_char",
+                "use_regex": False,
+                "case_sensitive": False,
+                "priority": 10,
+                "mode": "normal",
+                "extensions": {
+                    "risu_case_sensitive": False,
+                    "zeta_lorebook_id": lb.id,
+                    "zeta_lorebook_title": lb.title,
+                    "zeta_item_id": item.id,
+                },
+            }
+            if folder_key is not None:
+                entry["folder"] = folder_key
+            entries.append(entry)
             order += 1
 
     if not entries:
@@ -178,8 +222,81 @@ def build_character_book(
         "scan_depth": 4,
         "token_budget": 1024,
         "recursive_scanning": False,
-        "extensions": {},
+        "extensions": {
+            "risu_fullWordMatching": False,
+        },
         "entries": entries,
+    }
+
+
+def build_risu_native_lorebook(
+    plot: ZetaPlot,
+    options: ConvertOptions | None = None,
+) -> dict[str, Any]:
+    """Build native RisuAI & RisuNest standalone lorebook JSON (`{"type": "risu", "ver": 1, "data": [...]}`).
+
+    Verified against RisuNest `intake_classifier.rs` (`IntakeKind::Lorebook`)
+    and `lorebook.svelte.ts` (`lorebookFileEntries` & `exportLoreBook`).
+    """
+    opts = options or ConvertOptions()
+    lorebooks = [lb for lb in _select_lorebooks(plot, opts) if _filtered_items(lb, opts)]
+    use_folders = opts.group_lorebooks_in_folders and len(lorebooks) > 1
+    data: list[dict[str, Any]] = []
+    order = 0
+
+    for lb_idx, lb in enumerate(lorebooks):
+        items = _filtered_items(lb, opts)
+        folder_key: str | None = None
+
+        if use_folders:
+            folder_id = lb.id or f"zeta-lb-{lb_idx + 1}"
+            folder_key = f"{RISU_FOLDER_PREFIX}{folder_id}"
+            data.append(
+                {
+                    "key": folder_key,
+                    "secondkey": "",
+                    "insertorder": order,
+                    "comment": lb.title,
+                    "content": "",
+                    "mode": "folder",
+                    "alwaysActive": False,
+                    "selective": False,
+                    "useRegex": False,
+                    "extentions": {"risu_case_sensitive": False},
+                }
+            )
+            order += 1
+
+        for item in items:
+            keys = [_apply_placeholder(k, opts.replace_guest_placeholder) for k in item.keywords]
+            content = _apply_placeholder(item.content, opts.replace_guest_placeholder)
+            comment = item.name if (use_folders or len(lorebooks) == 1) else f"[{lb.title}] {item.name}"
+            row: dict[str, Any] = {
+                "key": ", ".join(keys),
+                "secondkey": "",
+                "insertorder": order,
+                "comment": comment,
+                "content": content,
+                "mode": "normal",
+                "alwaysActive": len(keys) == 0,
+                "selective": False,
+                "useRegex": False,
+                "extentions": {
+                    "risu_case_sensitive": False,
+                    "zeta_lorebook_id": lb.id,
+                    "zeta_lorebook_title": lb.title,
+                    "zeta_item_id": item.id,
+                },
+            }
+            if folder_key is not None:
+                row["folder"] = folder_key
+            data.append(row)
+            order += 1
+
+    return {
+        "type": "risu",
+        "ver": 1,
+        "data": data,
     }
 
 
@@ -187,7 +304,7 @@ def build_standalone_lorebook_v3(
     plot: ZetaPlot,
     options: ConvertOptions | None = None,
 ) -> dict[str, Any]:
-    """Build a standalone CCv3 `lorebook_v3` JSON document for direct RisuAI import."""
+    """Build a CCv3 `lorebook_v3` JSON document (for third-party CCv3-spec tools)."""
     book = build_character_book(plot, options) or {
         "name": f"{plot.name} - Lorebook",
         "description": "No lorebook entries selected or available.",
@@ -281,7 +398,7 @@ def build_character_card_v3(
     options: ConvertOptions | None = None,
     assets: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
-    """Build an official Character Card V3 (`chara_card_v3`) JSON object for RisuAI."""
+    """Build an official Character Card V3 (`chara_card_v3`) JSON object for RisuAI & RisuNest."""
     opts = options or ConvertOptions()
     speaker_lookup = _build_speaker_lookup(plot)
 

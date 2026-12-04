@@ -25,7 +25,7 @@ INDEX_HTML = f"""<!doctype html>
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>zeta-to-risu v{__version__} — 공개 제타 URL → RisuAI 변환기</title>
+  <title>zeta-to-risu v{__version__} — 공개 제타 URL → RisuAI / RisuNest 변환기</title>
   <style>
     :root {{
       --bg: #0f1117;
@@ -223,7 +223,7 @@ INDEX_HTML = f"""<!doctype html>
 <body>
   <div class="wrap">
     <h1>zeta-to-risu <small style="font-weight:400;color:var(--muted)">v{__version__}</small></h1>
-    <p class="subtitle">공개된 제타(zeta-ai.io) 캐릭터 URL의 공개 정보만 RisuAI 포맷(.charx / .png / .json / 로어북)으로 변환합니다.</p>
+    <p class="subtitle">공개된 제타(zeta-ai.io) 캐릭터 URL의 공개 정보만 RisuAI · RisuNest 호환 포맷(.charx / .png / .json / 로어북)으로 변환합니다.</p>
 
     <div class="notice">
       <strong>저작권 준수 및 법적 책임 고지</strong>
@@ -264,9 +264,10 @@ INDEX_HTML = f"""<!doctype html>
       <div class="section-title">변환 옵션</div>
       <div class="checks">
         <label><input type="checkbox" id="optChatProfiles" checked /> 추천 유저 페르소나(chatProfiles) 설명 포함</label>
+        <label><input type="checkbox" id="optFolderLbs" checked /> 여러 로어북을 RisuAI/RisuNest 네이티브 폴더로 정리</label>
         <label><input type="checkbox" id="optReplaceGuest" /> 본문 내 <code>Guest</code> 표기를 <code>{{{{user}}}}</code>로 치환</label>
         <label><input type="checkbox" id="optIncludeImage" checked /> 공개 대표 이미지 포함 (.charx / .png)</label>
-        <label><input type="checkbox" id="optExtraImages" /> 등장인물 추가 공개 이미지 포함 (.charx 전용)</label>
+        <label><input type="checkbox" id="optExtraImages" /> 등장인물 추가 공개 이미지 포함 (.charx — x-risu-asset 에셋 갤러리)</label>
       </div>
 
       <label class="ack-box">
@@ -275,10 +276,10 @@ INDEX_HTML = f"""<!doctype html>
       </label>
 
       <div class="export-grid">
-        <button class="expBtn" data-fmt="charx" disabled>.charx 다운로드 (RisuAI 권장)</button>
+        <button class="expBtn" data-fmt="charx" disabled>.charx 다운로드 (RisuAI·RisuNest 권장)</button>
         <button class="expBtn secondary" data-fmt="png" disabled>.png 카드 다운로드 (CCv3+V2)</button>
         <button class="expBtn secondary" data-fmt="json" disabled>.json 다운로드 (CCv3)</button>
-        <button class="expBtn secondary" data-fmt="lorebook" disabled>로어북 단독 .json (lorebook_v3)</button>
+        <button class="expBtn secondary" data-fmt="lorebook" disabled>로어북 단독 .json (Risu 네이티브)</button>
       </div>
     </div>
   </div>
@@ -437,6 +438,7 @@ INDEX_HTML = f"""<!doctype html>
               format: fmt,
               selected_lorebook_ids: selectedIds,
               include_chat_profiles: document.getElementById('optChatProfiles').checked,
+              group_lorebooks_in_folders: document.getElementById('optFolderLbs').checked,
               replace_guest_placeholder: document.getElementById('optReplaceGuest').checked,
               include_image: document.getElementById('optIncludeImage').checked,
               include_extra_images: document.getElementById('optExtraImages').checked
@@ -537,6 +539,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
                         include_lorebooks=(selected_ids is None or len(selected_ids) > 0),
                         selected_lorebook_ids=selected_ids,
                         include_chat_profiles=bool(body.get("include_chat_profiles", True)),
+                        group_lorebooks_in_folders=bool(body.get("group_lorebooks_in_folders", True)),
                         replace_guest_placeholder=bool(body.get("replace_guest_placeholder", False)),
                     ),
                     include_image=bool(body.get("include_image", True)),
@@ -557,7 +560,7 @@ class _RequestHandler(BaseHTTPRequestHandler):
                     ctype = "application/json; charset=utf-8"
                 elif fmt == "lorebook":
                     blob = export_lorebook_bytes(plot, opts)
-                    filename = f"{stem}.lorebook.v3.json"
+                    filename = f"{stem}.lorebook.json"
                     ctype = "application/json; charset=utf-8"
                 else:
                     self._send_json(HTTPStatus.BAD_REQUEST, {"error": f"지원하지 않는 포맷: {fmt}"})

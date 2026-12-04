@@ -113,9 +113,9 @@ def launch_gui(initial_url: str = "") -> None:
     font_family = "Malgun Gothic" if sys.platform == "win32" else "TkDefaultFont"
 
     root = tk.Tk()
-    root.title(f"zeta-to-risu v{__version__} — 제타 공개 URL → RisuAI 변환기")
-    root.geometry("940x760")
-    root.minsize(820, 660)
+    root.title(f"zeta-to-risu v{__version__} — 제타 공개 URL → RisuAI / RisuNest 변환기")
+    root.geometry("940x800")
+    root.minsize(840, 720)
     root.configure(bg=BG_MAIN)
 
     ico_path = resolve_resource_path("assets/icon.ico")
@@ -265,7 +265,7 @@ def launch_gui(initial_url: str = "") -> None:
     ttk.Label(header, text=f"zeta-to-risu v{__version__}", style="Title.TLabel").pack(side="left")
     ttk.Label(
         header,
-        text="  공개 제타 URL → RisuAI (.charx / .png / .json / 로어북) 변환기",
+        text="  공개 제타 URL → RisuAI / RisuNest (.charx · .png · .json · 로어북) 변환기",
         style="SubTitle.TLabel",
     ).pack(side="left", pady=(4, 0))
 
@@ -495,25 +495,29 @@ def launch_gui(initial_url: str = "") -> None:
     opt_row.pack(fill="x", pady=(0, 8))
 
     opt_chat_profiles = tk.BooleanVar(value=True)
+    opt_folder_lbs = tk.BooleanVar(value=True)
     opt_replace_guest = tk.BooleanVar(value=False)
     opt_include_image = tk.BooleanVar(value=True)
     opt_extra_images = tk.BooleanVar(value=False)
 
     ttk.Checkbutton(
-        opt_row, text="추천 유저 페르소나 포함", variable=opt_chat_profiles, style="Card.TCheckbutton"
-    ).pack(side="left", padx=(0, 14))
+        opt_row, text="유저 페르소나 포함", variable=opt_chat_profiles, style="Card.TCheckbutton"
+    ).pack(side="left", padx=(0, 12))
+    ttk.Checkbutton(
+        opt_row, text="로어북 폴더 정리", variable=opt_folder_lbs, style="Card.TCheckbutton"
+    ).pack(side="left", padx=(0, 12))
     ttk.Checkbutton(
         opt_row,
-        text="Guest → {{user}} 치환",
+        text="Guest → {{user}}",
         variable=opt_replace_guest,
         style="Card.TCheckbutton",
         command=lambda: _refresh_preview_box(),
-    ).pack(side="left", padx=(0, 14))
+    ).pack(side="left", padx=(0, 12))
     ttk.Checkbutton(
-        opt_row, text="공개 대표 이미지 포함", variable=opt_include_image, style="Card.TCheckbutton"
-    ).pack(side="left", padx=(0, 14))
+        opt_row, text="대표 이미지 포함", variable=opt_include_image, style="Card.TCheckbutton"
+    ).pack(side="left", padx=(0, 12))
     ttk.Checkbutton(
-        opt_row, text="등장인물 추가 이미지 (.charx)", variable=opt_extra_images, style="Card.TCheckbutton"
+        opt_row, text="추가 에셋 포함 (.charx)", variable=opt_extra_images, style="Card.TCheckbutton"
     ).pack(side="left")
 
     # Mandatory Copyright Acknowledgment
@@ -754,6 +758,7 @@ def launch_gui(initial_url: str = "") -> None:
                 selected_lorebook_ids=selected_ids,
                 include_chat_profiles=opt_chat_profiles.get(),
                 replace_guest_placeholder=opt_replace_guest.get(),
+                group_lorebooks_in_folders=opt_folder_lbs.get(),
             ),
             include_image=opt_include_image.get(),
             include_extra_images=opt_extra_images.get(),
@@ -803,10 +808,10 @@ def launch_gui(initial_url: str = "") -> None:
             return
 
         fmt_meta = {
-            "charx": (f"{stem}.charx", ".charx", [("RisuAI CHARX (*.charx)", "*.charx")]),
+            "charx": (f"{stem}.charx", ".charx", [("RisuAI/RisuNest CHARX (*.charx)", "*.charx")]),
             "png": (f"{stem}.png", ".png", [("Character Card PNG (*.png)", "*.png")]),
             "json": (f"{stem}.card.v3.json", ".json", [("CCv3 JSON (*.json)", "*.json")]),
-            "lorebook": (f"{stem}.lorebook.v3.json", ".json", [("Lorebook V3 JSON (*.json)", "*.json")]),
+            "lorebook": (f"{stem}.lorebook.json", ".json", [("RisuAI/RisuNest Lorebook (*.json)", "*.json")]),
         }
         default_name, default_ext, filetypes = fmt_meta[fmt]
         save_path_str = filedialog.asksaveasfilename(
@@ -852,7 +857,7 @@ def launch_gui(initial_url: str = "") -> None:
         threading.Thread(target=worker_single, daemon=True).start()
 
     for fmt_key, label_text, btn_style in [
-        ("charx", ".charx 저장 (RisuAI 권장)", "Accent.TButton"),
+        ("charx", ".charx 저장 (RisuAI·RisuNest 권장)", "Accent.TButton"),
         ("png", ".png 카드 저장", "Secondary.TButton"),
         ("json", ".json 저장 (CCv3)", "Secondary.TButton"),
         ("lorebook", "로어북 단독 저장", "Secondary.TButton"),

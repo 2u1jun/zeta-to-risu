@@ -132,7 +132,7 @@ jobs:
           orig_mainloop = tk.Tk.mainloop
 
           def driven_mainloop(self: tk.Tk) -> None:
-              self.geometry("940x760+40+30")
+              self.geometry("940x800+40+30")
               self.update_idletasks()
               self.update()
 
