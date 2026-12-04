@@ -76,6 +76,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="네트워크 요청 없이 로컬에 저장된 공개 제타 HTML 파일을 직접 변환",
     )
     parser.add_argument(
+        "--gui",
+        action="store_true",
+        help="데스크톱 GUI 창 실행 (Windows/macOS/Linux)",
+    )
+    parser.add_argument(
         "--serve",
         action="store_true",
         help="로컬 웹 UI 서버 실행 (http://127.0.0.1:8080)",
@@ -98,6 +103,12 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.gui:
+        from .gui import launch_gui
+
+        launch_gui(initial_url=args.url or "")
+        return 0
 
     if args.serve:
         serve_web_ui(host="127.0.0.1", port=args.port)

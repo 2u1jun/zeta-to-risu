@@ -262,6 +262,18 @@ def export_png_bytes(plot: ZetaPlot, options: ExportOptions) -> tuple[bytes, boo
             if ext == "png":
                 base_png = img_bytes
                 used_real = True
+            else:
+                # If Pillow is available (bundled in .exe), convert JPEG/WebP/etc. to PNG cleanly
+                try:
+                    from PIL import Image  # type: ignore
+
+                    with Image.open(io.BytesIO(img_bytes)) as im:
+                        buf = io.BytesIO()
+                        im.convert("RGBA").save(buf, format="PNG")
+                        base_png = buf.getvalue()
+                        used_real = True
+                except Exception:
+                    pass
 
     if base_png is None:
         base_png = make_placeholder_png()

@@ -376,5 +376,81 @@ class TestExporters(unittest.TestCase):
         self.assertTrue(placeholder.startswith(b"\x89PNG\r\n\x1a\n"))
 
 
+class TestGuiHelpers(unittest.TestCase):
+    def test_preview_and_default_lorebook_selection(self) -> None:
+        from zeta_to_risu.gui import (
+            build_preview_text,
+            default_selected_lorebook_ids,
+            resolve_resource_path,
+        )
+
+        self.assertTrue(resolve_resource_path("assets/icon.ico").exists())
+
+        plot_obj = {
+            "id": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            "name": "GUI 테스트",
+            "shortDescription": "Guest를 맞이하는 캐릭터",
+            "longDescription": "공개 상세 설명 텍스트",
+            "isLongDescriptionPublic": True,
+            "isAboutPublic": False,
+            "isPrivate": False,
+            "characters": [{"id": "c1", "name": "루나", "description": "안내자"}],
+            "intros": [
+                {
+                    "id": "i1",
+                    "conversation": {
+                        "messages": [
+                            {
+                                "type": "text",
+                                "senderType": "BOT",
+                                "senderId": "c1",
+                                "content": "반가워요, Guest님!",
+                            }
+                        ]
+                    },
+                }
+            ],
+            "lorebooks": [
+                {
+                    "id": "lb-ok",
+                    "title": "정상 로어북",
+                    "isSharingEnabled": True,
+                    "blacklisted": False,
+                    "items": [
+                        {
+                            "id": "x1",
+                            "name": "항목",
+                            "keywords": ["키"],
+                            "content": "내용",
+                            "sequence": 0,
+                            "blacklisted": False,
+                        }
+                    ],
+                },
+                {
+                    "id": "lb-bl",
+                    "title": "차단 로어북",
+                    "isSharingEnabled": True,
+                    "blacklisted": True,
+                    "items": [
+                        {
+                            "id": "x2",
+                            "name": "항목2",
+                            "keywords": ["키2"],
+                            "content": "내용2",
+                            "sequence": 0,
+                            "blacklisted": False,
+                        }
+                    ],
+                },
+            ],
+        }
+        plot = parse_zeta_html(_make_rsc_html(plot_obj))
+        preview = build_preview_text(plot, replace_guest=True)
+        self.assertIn("공개 상세 설명 텍스트", preview)
+        self.assertIn("반가워요, {{user}}님!", preview)
+        self.assertEqual(default_selected_lorebook_ids(plot), {"lb-ok"})
+
+
 if __name__ == "__main__":
     unittest.main()

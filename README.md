@@ -31,37 +31,36 @@
 
 ## 빠른 시작
 
-### 1. 저장소 클론
+### 방법 1. Windows용 GUI 프로그램 (`.exe`) 바로 실행 — **가장 쉬움 (설치·명령어 불필요)**
+
+1. [**GitHub Releases (최신 버전)**](https://github.com/2u1jun/zeta-to-risu/releases/latest)에서 **`zeta-to-risu.exe`**를 다운로드합니다.
+2. **`zeta-to-risu.exe`**를 더블클릭하면 바로 데스크톱 UI 창이 열립니다. (Python 설치 불필요)
+3. 제타 공개 캐릭터 URL을 붙여넣고 **[공개 정보 불러오기]** → 원하는 로어북 선택 → 저작권 확인 체크 → **[.charx 저장 (RisuAI 권장)]** 버튼을 누르면 끝입니다.
+
+> *(참고)* 미서명 개인 오픈소스 `.exe` 파일 특성상 Windows SmartScreen 경고가 표시될 수 있습니다. `추가 정보` → `실행`을 누르거나, 모든 빌드가 공개 로그로 검증되는 GitHub Actions 워크플로([release-windows.yml](.github/workflows/release-windows.yml)) 및 함께 제공되는 `zeta-to-risu.exe.sha256` 해시를 확인하실 수 있습니다.
+
+---
+
+### 방법 2. 소스 코드로 실행 (Windows / macOS / Linux / Python 3.9+)
+
 ```bash
 git clone https://github.com/2u1jun/zeta-to-risu.git
 cd zeta-to-risu
-```
 
-*(선택)* CLI 명령으로 설치하려면:
-```bash
-pip install .
-```
+# 데스크톱 GUI 실행
+python3 zeta2risu.py --gui
 
-### 2. CLI로 단일 공개 URL 변환하기
-```bash
-# 기본값: .charx 생성 (./output/ 폴더에 저장)
-python3 zeta2risu.py "https://zeta-ai.io/ko/plots/<UUID>/profile"
-
-# 원하는 포맷 지정 (charx | png | json | lorebook | all)
-python3 zeta2risu.py "https://zeta-ai.io/ko/plots/<UUID>/profile" -f all -o ./my_backup
-
-# 공유 허용된 로어북만 포함하고, 본문 내 'Guest' 표기를 '{{user}}'로 치환
-python3 zeta2risu.py "https://zeta-ai.io/ko/plots/<UUID>/profile" --shared-lorebooks-only --replace-guest
-
-# 등장인물 추가 공개 이미지까지 .charx에 함께 포함
-python3 zeta2risu.py "https://zeta-ai.io/ko/plots/<UUID>/profile" --include-extra-images
-```
-
-### 3. 로컬 웹 UI로 미리보기 및 선택 변환하기
-브라우저에서 URL을 붙여넣고 공개 항목과 연결된 로어북 목록을 직접 확인·선택한 뒤 다운로드할 수 있습니다.
-```bash
+# 또는 브라우저 기반 로컬 웹 UI 실행 (http://127.0.0.1:8080)
 python3 zeta2risu.py --serve --port 8080
-# 브라우저에서 http://127.0.0.1:8080 접속
+
+# 또는 CLI로 단일 공개 URL 변환 (.charx 생성)
+python3 zeta2risu.py "https://zeta-ai.io/ko/plots/<UUID>/profile"
+```
+
+*(선택)* 패키지 설치 및 GUI 이미지 미리보기 지원(`Pillow`):
+```bash
+pip install ".[gui]"
+zeta-to-risu-gui
 ```
 
 ---
@@ -79,6 +78,7 @@ python3 zeta2risu.py --serve --port 8080
 | `--no-image` | 대표 이미지 다운로드 생략 |
 | `--include-extra-images` | `.charx` 생성 시 등장인물 추가 공개 이미지 포함 |
 | `--html-file PATH` | 네트워크 요청 없이 로컬에 저장된 공개 HTML 파일 직접 변환 |
+| `--gui` | 데스크톱 GUI 창 실행 (Windows/macOS/Linux) |
 | `--serve [--port PORT]` | 로컬 웹 UI 서버 실행 (`127.0.0.1`) |
 
 ---
