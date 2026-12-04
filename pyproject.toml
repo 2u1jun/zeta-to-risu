@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zeta-to-risu"
-version = "0.2.0"
+version = "0.2.1"
 description = "Convert publicly visible information from a single public Zeta character URL into RisuAI-compatible Character Card V3 formats (.charx, .png, .json, lorebook_v3)."
 readme = "README.md"
 license = {text = "MIT"}

@@ -1,6 +1,6 @@
 """zeta-to-risu: Convert publicly visible Zeta plot data into RisuAI formats."""
 
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 LEGAL_NOTICE_KO = (
     "[저작권 및 법적 책임 고지]\n"

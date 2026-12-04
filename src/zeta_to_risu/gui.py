@@ -114,8 +114,8 @@ def launch_gui(initial_url: str = "") -> None:
 
     root = tk.Tk()
     root.title(f"zeta-to-risu v{__version__} — 제타 공개 URL → RisuAI 변환기")
-    root.geometry("920x780")
-    root.minsize(780, 660)
+    root.geometry("940x760")
+    root.minsize(820, 660)
     root.configure(bg=BG_MAIN)
 
     ico_path = resolve_resource_path("assets/icon.ico")
@@ -145,13 +145,18 @@ def launch_gui(initial_url: str = "") -> None:
         "Accent.TButton",
         background=ACCENT,
         foreground="#0b0e17",
+        bordercolor=ACCENT,
+        lightcolor=ACCENT,
+        darkcolor=ACCENT,
+        focuscolor=ACCENT,
         font=(font_family, 10, "bold"),
-        padding=(14, 8),
+        padding=(14, 7),
         borderwidth=0,
     )
     style.map(
         "Accent.TButton",
         background=[("active", ACCENT_HOVER), ("disabled", "#2b3248")],
+        bordercolor=[("active", ACCENT_HOVER), ("disabled", "#2b3248")],
         foreground=[("disabled", "#6d7691")],
     )
 
@@ -159,8 +164,12 @@ def launch_gui(initial_url: str = "") -> None:
         "Secondary.TButton",
         background="#232838",
         foreground=TEXT_MAIN,
+        bordercolor=BORDER,
+        lightcolor="#232838",
+        darkcolor="#232838",
+        focuscolor="#232838",
         font=(font_family, 9, "bold"),
-        padding=(11, 7),
+        padding=(11, 6),
         borderwidth=1,
     )
     style.map(
@@ -173,8 +182,13 @@ def launch_gui(initial_url: str = "") -> None:
         "Small.TButton",
         background="#232838",
         foreground=TEXT_MAIN,
+        bordercolor=BORDER,
+        lightcolor="#232838",
+        darkcolor="#232838",
+        focuscolor="#232838",
         font=(font_family, 8),
         padding=(8, 4),
+        borderwidth=1,
     )
     style.map("Small.TButton", background=[("active", "#313952")])
 
@@ -182,15 +196,29 @@ def launch_gui(initial_url: str = "") -> None:
         "Card.TCheckbutton",
         background=BG_CARD,
         foreground=TEXT_MAIN,
+        indicatorbackground=BG_INPUT,
+        indicatorforeground=ACCENT,
+        focuscolor=BG_CARD,
         font=(font_family, 9),
     )
     style.map("Card.TCheckbutton", background=[("active", BG_CARD)])
 
-    style.configure("TNotebook", background=BG_CARD, borderwidth=0)
+    style.configure(
+        "TNotebook",
+        background=BG_CARD,
+        bordercolor=BORDER,
+        lightcolor=BG_CARD,
+        darkcolor=BG_CARD,
+        borderwidth=1,
+    )
     style.configure(
         "TNotebook.Tab",
         background="#1d2230",
         foreground=TEXT_MUTED,
+        bordercolor=BORDER,
+        lightcolor="#1d2230",
+        darkcolor="#1d2230",
+        focuscolor="#2a3247",
         padding=(14, 6),
         font=(font_family, 9, "bold"),
     )
@@ -200,9 +228,21 @@ def launch_gui(initial_url: str = "") -> None:
         foreground=[("selected", TEXT_MAIN)],
     )
     style.configure(
+        "Vertical.TScrollbar",
+        troughcolor=BG_INPUT,
+        background="#2c3347",
+        bordercolor=BG_INPUT,
+        lightcolor="#2c3347",
+        darkcolor="#2c3347",
+        arrowcolor=TEXT_MUTED,
+    )
+    style.configure(
         "Horizontal.TProgressbar",
         troughcolor=BG_INPUT,
         background=ACCENT,
+        bordercolor=BG_INPUT,
+        lightcolor=ACCENT,
+        darkcolor=ACCENT,
         borderwidth=0,
         thickness=6,
     )
@@ -308,11 +348,20 @@ def launch_gui(initial_url: str = "") -> None:
         anchor="w",
     ).pack(fill="x", pady=(5, 0))
 
+    # ── Status Bar & Export Footer (packed bottom-first so always visible at any height) ──
+    status_row = tk.Frame(container, bg=BG_MAIN, pady=4)
+    status_row.pack(side="bottom", fill="x")
+
+    footer_card = tk.Frame(
+        container, bg=BG_CARD, highlightbackground=BORDER, highlightthickness=1, padx=12, pady=9
+    )
+    footer_card.pack(side="bottom", fill="x", pady=(8, 2))
+
     # ── Main Content Card (Profile + Tabs) ──
     main_card = tk.Frame(
         container, bg=BG_CARD, highlightbackground=BORDER, highlightthickness=1, padx=12, pady=10
     )
-    main_card.pack(fill="both", expand=True, pady=(0, 10))
+    main_card.pack(side="top", fill="both", expand=True)
 
     # Profile header inside main_card
     profile_row = tk.Frame(main_card, bg=BG_CARD)
@@ -395,7 +444,7 @@ def launch_gui(initial_url: str = "") -> None:
     lb_canvas_wrap = tk.Frame(lb_tab, bg=BG_INPUT, highlightbackground=BORDER, highlightthickness=1)
     lb_canvas_wrap.pack(fill="both", expand=True)
 
-    lb_canvas = tk.Canvas(lb_canvas_wrap, bg=BG_INPUT, highlightthickness=0)
+    lb_canvas = tk.Canvas(lb_canvas_wrap, bg=BG_INPUT, highlightthickness=0, height=160)
     lb_scroll = ttk.Scrollbar(lb_canvas_wrap, orient="vertical", command=lb_canvas.yview)
     lb_inner = tk.Frame(lb_canvas, bg=BG_INPUT)
     lb_window = lb_canvas.create_window((0, 0), window=lb_inner, anchor="nw")
@@ -429,6 +478,7 @@ def launch_gui(initial_url: str = "") -> None:
     preview_text = scrolledtext.ScrolledText(
         preview_tab,
         wrap="word",
+        height=9,
         bg=BG_INPUT,
         fg="#cfd6e6",
         insertbackground=TEXT_MAIN,
@@ -440,12 +490,7 @@ def launch_gui(initial_url: str = "") -> None:
     preview_text.pack(fill="both", expand=True)
     preview_text.configure(state="disabled")
 
-    # ── Options & Export Footer Card ──
-    footer_card = tk.Frame(
-        container, bg=BG_CARD, highlightbackground=BORDER, highlightthickness=1, padx=12, pady=10
-    )
-    footer_card.pack(fill="x")
-
+    # ── Options & Export Footer Contents ──
     opt_row = tk.Frame(footer_card, bg=BG_CARD)
     opt_row.pack(fill="x", pady=(0, 8))
 
@@ -508,9 +553,7 @@ def launch_gui(initial_url: str = "") -> None:
 
     legal_ack.trace_add("write", lambda *_a: sync_buttons())
 
-    # Status bar
-    status_row = tk.Frame(container, bg=BG_MAIN, pady=6)
-    status_row.pack(fill="x")
+    # Status bar contents
     status_var = tk.StringVar(value="준비 완료 — 제타 캐릭터 공개 URL을 입력해 주세요.")
     status_label = tk.Label(
         status_row,
