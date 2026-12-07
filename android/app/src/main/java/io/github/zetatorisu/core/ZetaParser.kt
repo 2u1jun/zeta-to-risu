@@ -14,7 +14,7 @@ import java.util.zip.InflaterInputStream
  * Parser for publicly visible Zeta (zeta-ai.io) character/plot pages.
  *
  * Strictly reads only public HTML rendered for unauthenticated visitors on
- * allowed paths (`robots.txt`: Allow /, Disallow /auth/*). Performs no
+ * allowed paths (`robots.txt`: Allow /, Disallow /auth/). Performs no
  * authentication bypass, anti-bot circumvention, or private API access.
  */
 object ZetaParser {
