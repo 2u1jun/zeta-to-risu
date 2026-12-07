@@ -28,10 +28,7 @@ object ZetaParser {
     private val PLOT_PATH_RE = Regex(
         """^/(?:([a-z]{2}(?:-[A-Z]{2})?)/)?plots/([0-9a-fA-F-]{36})(?:/profile)?/?$"""
     )
-    private val RSC_PUSH_RE = Regex(
-        """self\.__next_f\.push\(\[1,"((?:[^"\\]|\\.)*)"\]\)""",
-        setOf(RegexOption.DOT_MATCHES_ALL),
-    )
+    private const val RSC_PUSH_PREFIX = "self.__next_f.push([1,\""
     private val LD_JSON_RE = Regex(
         """<script[^>]+type=["']application/ld\+json["'][^>]*>(.*?)</script>""",
         setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE),
@@ -169,10 +166,39 @@ object ZetaParser {
         return sb.toString()
     }
 
+    /**
+     * Extract and concatenate Next.js App Router RSC flight payload strings iteratively.
+     * Avoids `java.util.regex` alternation `(?:[^"\\]|\\.)*` which can throw StackOverflowError
+     * on large RSC payloads on Android/JVM.
+     */
     fun extractRscStream(htmlText: String): String {
         val sb = StringBuilder()
-        for (match in RSC_PUSH_RE.findAll(htmlText)) {
-            sb.append(unescapeJsonString(match.groupValues[1]))
+        val n = htmlText.length
+        var pos = 0
+        while (pos < n) {
+            val idx = htmlText.indexOf(RSC_PUSH_PREFIX, pos)
+            if (idx == -1) break
+            val start = idx + RSC_PUSH_PREFIX.length
+            var i = start
+            var escaped = false
+            var endQuote = -1
+            while (i < n) {
+                val c = htmlText[i]
+                if (escaped) {
+                    escaped = false
+                } else if (c == '\\') {
+                    escaped = true
+                } else if (c == '"') {
+                    endQuote = i
+                    break
+                }
+                i++
+            }
+            if (endQuote == -1) break
+            if (endQuote + 2 <= n && htmlText.startsWith("])", endQuote + 1)) {
+                sb.append(unescapeJsonString(htmlText.substring(start, endQuote)))
+            }
+            pos = endQuote + 1
         }
         return sb.toString()
     }
