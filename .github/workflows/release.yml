@@ -1,0 +1,169 @@
+name: Build Windows EXE & Android APK Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run unit tests on Windows
+        run: python -m unittest discover -s tests -v
+
+      - name: Install build dependencies (Pillow & PyInstaller)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pillow pyinstaller
+
+      - name: Build standalone zeta-to-risu.exe (GUI windowed)
+        shell: pwsh
+        run: |
+          pyinstaller `
+            --noconfirm `
+            --clean `
+            --onefile `
+            --windowed `
+            --name zeta-to-risu `
+            --icon assets\icon.ico `
+            --add-data "assets\icon.ico;assets" `
+            --paths src `
+            --hidden-import PIL._tkinter_finder `
+            desktop_main.py
+
+      - name: Smoke-test bundled zeta-to-risu.exe
+        shell: pwsh
+        run: |
+          if (-not (Test-Path ".\dist\zeta-to-risu.exe")) {
+            throw "dist\zeta-to-risu.exe was not generated"
+          }
+          $proc = Start-Process -FilePath ".\dist\zeta-to-risu.exe" -ArgumentList "--smoke-test" -Wait -PassThru
+          if ($proc.ExitCode -ne 0) {
+            throw "zeta-to-risu.exe --smoke-test failed with exit code $($proc.ExitCode)"
+          }
+          $size = (Get-Item ".\dist\zeta-to-risu.exe").Length
+          Write-Host "Built zeta-to-risu.exe successfully ($size bytes)"
+
+      - name: Generate SHA-256 checksum
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash -Algorithm SHA256 ".\dist\zeta-to-risu.exe").Hash.ToLower()
+          "$hash  zeta-to-risu.exe`n" | Out-File -Encoding ascii -NoNewline ".\dist\zeta-to-risu.exe.sha256"
+          Get-Content ".\dist\zeta-to-risu.exe.sha256"
+
+      - name: Upload Windows EXE build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeta-to-risu-windows-x64
+          path: |
+            dist/zeta-to-risu.exe
+            dist/zeta-to-risu.exe.sha256
+
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.11.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Run Android Kotlin unit tests
+        working-directory: android
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Build signed Android APK (zeta-to-risu.apk)
+        working-directory: android
+        run: |
+          gradle assembleRelease --stacktrace
+          mkdir -p ../dist-android
+          cp app/build/outputs/apk/release/app-release.apk ../dist-android/zeta-to-risu.apk
+
+      - name: Verify APK signature and generate SHA-256
+        run: |
+          APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -name apksigner | sort -V | tail -n 1)"
+          echo "Verifying APK with: $APKSIGNER"
+          "$APKSIGNER" verify --print-certs dist-android/zeta-to-risu.apk
+          (cd dist-android && sha256sum zeta-to-risu.apk > zeta-to-risu.apk.sha256)
+          ls -lh dist-android/
+          cat dist-android/zeta-to-risu.apk.sha256
+
+      - name: Upload Android APK build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: zeta-to-risu-android-apk
+          path: |
+            dist-android/zeta-to-risu.apk
+            dist-android/zeta-to-risu.apk.sha256
+
+  publish-release:
+    needs: [build-windows-exe, build-android-apk]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download Windows EXE artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: zeta-to-risu-windows-x64
+          path: release-assets
+
+      - name: Download Android APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: zeta-to-risu-android-apk
+          path: release-assets
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          cat > release-notes.md <<'EOF'
+          ## zeta-to-risu __TAG__ (Windows `.exe` + Android `.apk`)
+
+          **RisuAI · RisuNest 데스크톱 · RisuNest 모바일**을 모두 지원하는 독립형 앱입니다.
+
+          ### Android 모바일 (`zeta-to-risu.apk`) — RisuNest 모바일 원탭 연동
+          1. 아래 **Assets**에서 `zeta-to-risu.apk`를 받아 설치합니다. (Android 7.0+)
+          2. 제타 앱 또는 브라우저에서 공개 캐릭터 페이지 **[공유] → `zeta-to-risu`**를 선택하거나 URL을 붙여넣고 **[공개 정보 불러오기]**를 누릅니다.
+          3. 연결된 공개 로어북을 선택하고 저작권 확인에 체크합니다.
+          4. **[RisuNest 모바일로 바로 열기 (.charx 권장)]** 또는 **[.png 카드 보내기]**를 누르면 RisuNest 모바일(`io.github.rsyumi.risunest`)로 바로 임포트됩니다. (`Download/zeta-to-risu/` 폴더 저장도 지원)
+
+          ### Windows PC (`zeta-to-risu.exe`)
+          1. 아래 **Assets**에서 `zeta-to-risu.exe`를 다운로드 후 더블클릭해 실행합니다. (Python 설치 불필요)
+          2. 공개 제타 URL 불러오기 → 로어북 선택 → 저작권 확인 → `.charx` / `.png` / `.card.v3.json` / `.lorebook.json` 저장 후 RisuAI 또는 RisuNest로 불러옵니다.
+
+          > **저작권 준수 및 법적 책임 고지**
+          > 본 도구는 일반 방문자에게 공개된 제타 페이지 정보만 보안 우회 없이 로컬 변환합니다. 저작권을 준수하여 본인 캐릭터 백업 및 허용된 범위 내에서 사용하시기 바라며, 사용 및 변환 결과물에 대한 모든 법적 책임은 사용자 본인에게 있습니다.
+          EOF
+          sed -i "s/__TAG__/${TAG_NAME}/g" release-notes.md
+
+          gh release create "${TAG_NAME}" \
+            release-assets/zeta-to-risu.apk \
+            release-assets/zeta-to-risu.apk.sha256 \
+            release-assets/zeta-to-risu.exe \
+            release-assets/zeta-to-risu.exe.sha256 \
+            --title "zeta-to-risu ${TAG_NAME} (Android APK & Windows EXE)" \
+            --notes-file release-notes.md \
+            --latest

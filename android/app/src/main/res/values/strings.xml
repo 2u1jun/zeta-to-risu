@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">zeta-to-risu</string>
+    <string name="subtitle">공개 제타 URL → RisuNest 모바일 / RisuAI 변환기</string>
+    <string name="legal_title">저작권 준수 및 법적 책임 고지</string>
+    <string name="legal_body">• 공개된 제타 페이지에 이미 노출된 공개 정보만 보안 우회 없이 로컬 변환합니다. (비공개 설정·인증 경로 접근 불가)\n• 저작권을 준수하여 본인 캐릭터 백업·사적 이용 범위 내에서 사용하시고, 타인 저작물의 무단 재배포를 금지합니다.\n• 본 앱 사용 및 변환 결과물의 보관·활용에 따른 모든 법적 책임은 사용자 본인에게 있습니다.</string>
+    <string name="url_hint">https://zeta-ai.io/ko/plots/&lt;UUID&gt;/profile</string>
+    <string name="btn_paste">붙여넣기</string>
+    <string name="btn_fetch">공개 정보 불러오기</string>
+    <string name="legal_ack">원작자의 저작권을 준수하며, 변환된 파일의 사용·보관·배포에 따른 모든 법적 책임은 사용자 본인에게 있음을 확인합니다.</string>
+    <string name="status_ready">제타 앱에서 [공유 → zeta-to-risu] 하거나 공개 URL을 붙여넣어 주세요.</string>
+</resources>

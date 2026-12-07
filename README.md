@@ -32,17 +32,26 @@
 
 ## 빠른 시작
 
-### 방법 1. Windows용 GUI 프로그램 (`.exe`) 바로 실행 — **가장 쉬움 (설치·명령어 불필요)**
+### 방법 1. Android 전용 앱 (`.apk`) — **RisuNest 모바일 원탭 연동**
 
-1. [**GitHub Releases (최신 버전)**](https://github.com/2u1jun/zeta-to-risu/releases/latest)에서 **`zeta-to-risu.exe`**를 다운로드합니다.
-2. **`zeta-to-risu.exe`**를 더블클릭하면 바로 데스크톱 UI 창이 열립니다. (Python 설치 불필요)
-3. 제타 공개 캐릭터 URL을 붙여넣고 **[공개 정보 불러오기]** → 원하는 로어북 선택 → 저작권 확인 체크 → **[.charx 저장 (RisuAI 권장)]** 버튼을 누르면 끝입니다.
-
-> *(참고)* 미서명 개인 오픈소스 `.exe` 파일 특성상 Windows SmartScreen 경고가 표시될 수 있습니다. `추가 정보` → `실행`을 누르거나, 모든 빌드가 공개 로그로 검증되는 GitHub Actions 워크플로([release-windows.yml](.github/workflows/release-windows.yml)) 및 함께 제공되는 `zeta-to-risu.exe.sha256` 해시를 확인하실 수 있습니다.
+1. [**GitHub Releases (최신 버전)**](https://github.com/2u1jun/zeta-to-risu/releases/latest)에서 **`zeta-to-risu.apk`**를 다운로드해 설치합니다. (Android 7.0 이상)
+2. 제타 앱이나 크롬 브라우저에서 공개 캐릭터 **[공유] → `zeta-to-risu`**를 누르거나, 앱을 열어 URL을 붙여넣고 **[공개 정보 불러오기]**를 누릅니다.
+3. 연결된 공개 로어북 선택 및 저작권 확인 체크 후 **[RisuNest 모바일로 바로 열기 (.charx 권장)]**를 누르면 RisuNest 모바일 앱(`io.github.rsyumi.risunest`)으로 바로 전송·임포트됩니다.
+   * `Download/zeta-to-risu/` 폴더에 `.charx` / `.png` / `.card.v3.json` / `.lorebook.json` 직접 저장도 지원합니다.
 
 ---
 
-### 방법 2. 소스 코드로 실행 (Windows / macOS / Linux / Python 3.9+)
+### 방법 2. Windows용 GUI 프로그램 (`.exe`) — **PC 설치·명령어 불필요**
+
+1. [**GitHub Releases (최신 버전)**](https://github.com/2u1jun/zeta-to-risu/releases/latest)에서 **`zeta-to-risu.exe`**를 다운로드합니다.
+2. **`zeta-to-risu.exe`**를 더블클릭하면 바로 데스크톱 UI 창이 열립니다. (Python 설치 불필요)
+3. 제타 공개 캐릭터 URL을 붙여넣고 **[공개 정보 불러오기]** → 원하는 로어북 선택 → 저작권 확인 체크 → **[.charx 저장 (RisuAI·RisuNest 권장)]** 버튼을 누르면 끝입니다.
+
+> *(참고)* 미서명 개인 오픈소스 `.exe` 파일 특성상 Windows SmartScreen 경고가 표시될 수 있습니다. `추가 정보` → `실행`을 누르거나, 모든 빌드가 공개 로그로 검증되는 GitHub Actions 워크플로([release.yml](.github/workflows/release.yml)) 및 함께 제공되는 `.sha256` 해시를 확인하실 수 있습니다.
+
+---
+
+### 방법 3. 소스 코드로 실행 (Windows / macOS / Linux / Python 3.9+)
 
 ```bash
 git clone https://github.com/2u1jun/zeta-to-risu.git
