@@ -137,6 +137,7 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
           cat > release-notes.md <<'EOF'
@@ -160,6 +161,7 @@ jobs:
           sed -i "s/__TAG__/${TAG_NAME}/g" release-notes.md
 
           gh release create "${TAG_NAME}" \
+            --repo "${GH_REPO}" \
             release-assets/zeta-to-risu.apk \
             release-assets/zeta-to-risu.apk.sha256 \
             release-assets/zeta-to-risu.exe \
